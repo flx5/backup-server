@@ -1,0 +1,6 @@
+---
+roles:
+  - name: geerlingguy.certbot
+    version: "5.4.1"
+  - name: geerlingguy.hdparm
+    version: "0.9.0"

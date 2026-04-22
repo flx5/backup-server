@@ -1,0 +1,6 @@
+nas:
+  hosts: 
+    192.168.10.80:
+       minio_disks:
+       - ata-TOSHIBA_MG08ACA16TE_61Q0A1WLF57H-part1
+       - ata-TOSHIBA_MG08ACA16TE_61Q0A1YBF57H-part1

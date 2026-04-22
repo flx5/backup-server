@@ -1,0 +1,50 @@
+---
+- name: Backup Setup
+  hosts: all
+  gather_facts: true
+  become: true
+  pre_tasks:
+    - name: Create a directory if it does not exist
+      ansible.builtin.file:
+        path: /etc/kopia/ssl
+        state: directory
+        mode: '0755'
+        owner: kopia
+        group: kopia
+        
+  roles:
+    - role: common
+    - role: geerlingguy.hdparm
+      hdparm_devices:
+      - dev: /dev/disk/by-id/ata-TOSHIBA_MG08ACA16TE_61Q0A1WLF57H
+        options:
+        - "spindown_time = 120"
+        - "apm = 120"
+        - "acoustic_management = 128"
+      - dev: /dev/disk/by-id/ata-TOSHIBA_MG08ACA16TE_61Q0A1YBF57H
+        options:
+        - "spindown_time = 120"
+        - "apm = 120"
+        - "acoustic_management = 128"
+    - role: geerlingguy.certbot
+      certbot_install_method: package
+      certbot_create_method: standalone
+      certbot_create_if_missing: true
+      certbot_testmode: false
+      certbot_admin_email: felix50004@gmail.com
+      certbot_create_standalone_stop_services: []
+      certbot_certs:
+      - domains:
+        - backup.mon.felix-prasse.de
+        deploy_hook: >-
+          install -o kopia -g kopia -m 0600 $RENEWED_LINEAGE/fullchain.pem /etc/kopia/ssl/public.crt;
+          install -o kopia -g kopia -m 0600 $RENEWED_LINEAGE/privkey.pem /etc/kopia/ssl/private.key;
+      certbot_auto_renew_minute: "13"
+      certbot_auto_renew_hour: "11"
+    - role: kopia
+
+# TODO Setup expiry policy and ensure it is actually running (ACLs will stop remote from running that!)
+# TODO Setup ACL on both repositories (disk1/2)
+# ACL:
+# kopia server acl enable
+# kopia server acl add --overwrite --user '*@*' --target type=snapshot,hostname=OWN_HOST,username=OWN_USER --access APPEND

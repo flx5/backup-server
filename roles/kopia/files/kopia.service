@@ -1,0 +1,15 @@
+[Unit]
+Description=Kopia Server
+After=syslog.target
+After=network.target
+
+[Service]
+Type=simple
+User=kopia
+Group=kopia
+ExecStart=kopia server start --tls-cert-file /etc/kopia/ssl/public.crt --tls-key-file /etc/kopia/ssl/private.key --server-control-username kopia --address 0.0.0.0:51515 --config-file /home/kopia/.config/kopia/repository.config
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

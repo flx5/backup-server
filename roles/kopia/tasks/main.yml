@@ -1,0 +1,97 @@
+- name: Mount up disk1
+  ansible.posix.mount:
+    path: /mnt/disk1/
+    src: /dev/disk/by-id/ata-TOSHIBA_MG08ACA16TE_61Q0A1YBF57H-part1
+    fstype: ext4
+    opts: noatime
+    state: mounted
+- name: Mount up disk2
+  ansible.posix.mount:
+    path: /mnt/disk2/
+    src: /dev/disk/by-id/ata-TOSHIBA_MG08ACA16TE_61Q0A1WLF57H-part1
+    fstype: ext4
+    opts: noatime
+    state: mounted
+
+- name: Add kopia repository
+  block:
+    - name: kopia | repo key
+      ansible.builtin.get_url:
+        url: https://kopia.io/signing-key
+        dest: /etc/apt/keyrings/kopia-keyring.asc
+
+    - name: kopia | apt source
+      ansible.builtin.apt_repository:
+        repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/kopia-keyring.asc] http://packages.kopia.io/apt/ stable main"
+        state: present
+        
+- name: Update Cache
+  ansible.builtin.apt:
+    update_cache: yes
+    cache_valid_time: 3600
+    
+- name: Install kopia
+  ansible.builtin.apt:
+    name: kopia
+    state: present
+    
+- name: Create user
+  ansible.builtin.user:
+    name: kopia
+
+- name: Copy repository config
+  ansible.builtin.copy:
+    src: repository.config
+    dest: /home/kopia/.config/kopia/repository.config
+
+- name: Copy secondary repository config
+  ansible.builtin.copy:
+    src: repository2.config
+    dest: /home/kopia/.config/kopia/repository2.config
+
+
+- name: Create kopia service
+  ansible.builtin.copy:
+    src: kopia.service
+    dest: /etc/systemd/system/kopia.service
+    
+- name: Ensure kopia is running
+  ansible.builtin.service:
+    name: kopia
+    enabled: yes
+    state: started
+
+# TODO Add a health check to this
+- name: Cron | Sync to disk2
+  ansible.builtin.cron:
+    name: "Sync to disk2"
+    minute: "0"
+    hour: "5"
+    user: kopia
+    cron_file: kopia_sync
+    job: "kopia repository sync-to filesystem --no-progress --path=/mnt/disk2/kopia-repository --delete > /var/log/kopia_sync.log"
+
+
+# TODO Add a health check to this
+- name: Cron | Verify repository integrity on disk1
+  ansible.builtin.cron:
+    name: "Verify repository integrity on disk1"
+    minute: "0"
+    hour: "22"
+    day: "1"
+    user: kopia
+    cron_file: kopia_verify_disk1
+    # https://kopia.io/docs/advanced/consistency/
+    job: "kopia snapshot verify --no-progress --verify-files-percent=100 --file-parallelism=10 --parallel=10 > /var/log/kopia_verify_disk1.log"
+
+# TODO Add a health check to this
+- name: Cron | Verify repository integrity on disk2
+  ansible.builtin.cron:
+    name: "Verify repository integrity on disk2"
+    minute: "0"
+    hour: "22"
+    day: "15"
+    user: kopia
+    cron_file: kopia_verify_disk2
+    # https://kopia.io/docs/advanced/consistency/
+    job: "kopia snapshot verify --no-progress --config-file=.config/kopia/repository2.config --verify-files-percent=100 --file-parallelism=10 --parallel=10 > /var/log/kopia_verify_disk2.log"
